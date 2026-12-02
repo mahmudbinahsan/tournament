@@ -12,11 +12,9 @@ import {
 } from '../core/theme/themes';
 import {
   FONTS,
-  getFontMeta,
   applyFont,
   type FontId,
   FONT_SIZES,
-  getFontSizeMeta,
   applyFontSize,
   type FontSizeId,
 } from '../core/theme/fonts';
@@ -25,7 +23,9 @@ import {
   loadSettings,
   saveSettings,
   SIM_DURATIONS,
+  SCORING_SYSTEMS,
   type SimDuration,
+  type ScoringSystemId,
 } from '../core/storage/settings';
 import {
   exportBackup,
@@ -54,6 +54,7 @@ export function SettingsScreen({ onRestore, onThemeChange, onFontChange, onFontS
   const [fontSize, setFontSize] = useState<FontSizeId>(initial.fontSize);
   const [kValue, setKValue] = useState<number>(initial.kValue);
   const [simDuration, setSimDuration] = useState<SimDuration>(initial.simDuration);
+  const [scoringSystem, setScoringSystem] = useState<ScoringSystemId>(initial.scoringSystem);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingBackup, setPendingBackup] = useState<AppBackup | null>(null);
@@ -65,14 +66,14 @@ export function SettingsScreen({ onRestore, onThemeChange, onFontChange, onFontS
   function selectTheme(id: ThemeId) {
     if (id === theme) return;
     setTheme(id);
-    saveSettings({ theme: id, kValue, font, fontSize, simDuration });
+    saveSettings({ theme: id, kValue, font, fontSize, simDuration, scoringSystem });
     onThemeChange?.(id);
   }
 
   function selectFont(id: FontId) {
     if (id === font) return;
     setFont(id);
-    saveSettings({ theme, kValue, font: id, fontSize, simDuration });
+    saveSettings({ theme, kValue, font: id, fontSize, simDuration, scoringSystem });
     applyFont(id);
     onFontChange?.(id);
   }
@@ -80,7 +81,7 @@ export function SettingsScreen({ onRestore, onThemeChange, onFontChange, onFontS
   function selectFontSize(id: FontSizeId) {
     if (id === fontSize) return;
     setFontSize(id);
-    saveSettings({ theme, kValue, font, fontSize: id, simDuration });
+    saveSettings({ theme, kValue, font, fontSize: id, simDuration, scoringSystem });
     applyFontSize(id);
     onFontSizeChange?.(id);
   }
@@ -92,20 +93,26 @@ export function SettingsScreen({ onRestore, onThemeChange, onFontChange, onFontS
   }
 
   function saveKValue() {
-    saveSettings({ theme, kValue, font, fontSize, simDuration });
+    saveSettings({ theme, kValue, font, fontSize, simDuration, scoringSystem });
     setKDirty(false);
   }
 
   function resetKValue() {
     setKValue(DEFAULT_K_VALUE);
-    saveSettings({ theme, kValue: DEFAULT_K_VALUE, font, fontSize, simDuration });
+    saveSettings({ theme, kValue: DEFAULT_K_VALUE, font, fontSize, simDuration, scoringSystem });
     setKDirty(false);
   }
 
   function selectSimDuration(id: SimDuration) {
     if (id === simDuration) return;
     setSimDuration(id);
-    saveSettings({ theme, kValue, font, fontSize, simDuration: id });
+    saveSettings({ theme, kValue, font, fontSize, simDuration: id, scoringSystem });
+  }
+
+  function selectScoringSystem(id: ScoringSystemId) {
+    if (id === scoringSystem) return;
+    setScoringSystem(id);
+    saveSettings({ theme, kValue, font, fontSize, simDuration, scoringSystem: id });
   }
 
   function handleExport() {
@@ -388,6 +395,44 @@ export function SettingsScreen({ onRestore, onThemeChange, onFontChange, onFontS
             >
               {kDirty ? 'Save K Value' : 'Saved'}
             </Button>
+          </div>
+
+          {/* Scoring System */}
+          <div className="pt-2 border-t border-app-border">
+            <div className="mb-1">
+              <p className="text-sm font-bold text-ink">Scoring System</p>
+              <p className="text-xs text-ink-faint mt-0.5">
+                Choose how matches are played. Affects new simulations — existing results keep their original scoring.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 mt-3">
+              {SCORING_SYSTEMS.map((s) => {
+                const isActive = s.id === scoringSystem;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => selectScoringSystem(s.id)}
+                    className={[
+                      'flex items-center gap-3 rounded-xl p-3 text-left transition-all duration-200 ease-out active:scale-[0.99]',
+                      isActive
+                        ? 'bg-gold-500/12 border border-gold-400/50'
+                        : 'bg-app-solid-2 border border-app-border hover:bg-app-solid-3 hover:border-app-border-strong',
+                    ].join(' ')}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className={[
+                        'text-sm font-bold tracking-tight',
+                        isActive ? 'text-gold-300' : 'text-ink',
+                      ].join(' ')}>
+                        {s.label}
+                      </p>
+                      <p className="text-xs text-ink-muted mt-0.5">{s.description}</p>
+                    </div>
+                    {isActive && <Check size={18} className="text-gold-400 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Simulation Mode */}

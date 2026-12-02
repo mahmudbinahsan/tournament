@@ -140,7 +140,6 @@ export default function App() {
             onSimulateRound={(id) => { const r = simulateNextRound(id); refresh(); return r; }}
             onSimulateAll={(id) => { const r = simulateAll(id); refresh(); return r; }}
             onSimulateMatch={(id, matchId) => { const r = simulateMatch(id, matchId); refresh(); return r; }}
-            onApplyMatchResult={(id, matchId, winnerId) => { const r = applyMatchResult(id, matchId, winnerId); refresh(); return r; }}
             onApplyMatchResults={(id, results) => { const r = applyMatchResults(id, results); refresh(); return r; }}
             onSimulateGroup={(id, groupId) => { const r = simulateGroup(id, groupId); refresh(); return r; }}
             onSimulateGroupStage={(id) => { const r = simulateGroupStage(id); refresh(); return r; }}
