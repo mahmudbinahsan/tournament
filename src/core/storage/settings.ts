@@ -24,12 +24,34 @@ function isSimDuration(v: unknown): v is SimDuration {
   return v === 'instant' || v === 'live';
 }
 
+export type ScoringSystemId = 'battles' | 'cricket';
+
+export const SCORING_SYSTEMS: { id: ScoringSystemId; label: string; description: string }[] = [
+  {
+    id: 'battles',
+    label: 'Classic Battles',
+    description: 'Best-of-7 head-to-head battles. First to 4 battle wins takes the match.',
+  },
+  {
+    id: 'cricket',
+    label: 'Cricket',
+    description: 'Two innings of 20 overs each. Score the most runs to win the match.',
+  },
+];
+
+export const DEFAULT_SCORING_SYSTEM: ScoringSystemId = 'battles';
+
+function isScoringSystem(v: unknown): v is ScoringSystemId {
+  return v === 'battles' || v === 'cricket';
+}
+
 export interface AppSettings {
   theme: ThemeId;
   kValue: number;
   font: FontId;
   fontSize: FontSizeId;
   simDuration: SimDuration;
+  scoringSystem: ScoringSystemId;
 }
 
 const VALID_THEMES = new Set<ThemeId>([
@@ -64,9 +86,10 @@ export function loadSettings(): AppSettings {
     const font = isFontId(obj.font) ? obj.font : DEFAULT_FONT;
     const fontSize = isFontSizeId(obj.fontSize) ? obj.fontSize : DEFAULT_FONT_SIZE;
     const simDuration = isSimDuration(obj.simDuration) ? obj.simDuration : DEFAULT_SIM_DURATION;
-    return { theme, kValue, font, fontSize, simDuration };
+    const scoringSystem = isScoringSystem(obj.scoringSystem) ? obj.scoringSystem : DEFAULT_SCORING_SYSTEM;
+    return { theme, kValue, font, fontSize, simDuration, scoringSystem };
   }
-  return { theme: DEFAULT_THEME, kValue: DEFAULT_K_VALUE, font: DEFAULT_FONT, fontSize: DEFAULT_FONT_SIZE, simDuration: DEFAULT_SIM_DURATION };
+  return { theme: DEFAULT_THEME, kValue: DEFAULT_K_VALUE, font: DEFAULT_FONT, fontSize: DEFAULT_FONT_SIZE, simDuration: DEFAULT_SIM_DURATION, scoringSystem: DEFAULT_SCORING_SYSTEM };
 }
 
 export function saveSettings(settings: AppSettings): void {
@@ -81,4 +104,8 @@ export function updateSettings(patch: Partial<AppSettings>): AppSettings {
 
 export function getKValue(): number {
   return loadSettings().kValue;
+}
+
+export function getScoringSystem(): ScoringSystemId {
+  return loadSettings().scoringSystem;
 }

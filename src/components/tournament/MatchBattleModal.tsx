@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { Swords, X, Trophy, Medal, TrendingUp, Zap, Crown, Radio, Activity } from 'lucide-react';
 import type { Match, Tournament, Team } from '../../core/models/types';
-import { teamStrength, strengthLabel, isUnproven, winRate } from '../../core/models/types';
+import { teamStrength, isUnproven, winRate } from '../../core/models/types';
 import { getMatchStageLine, getMatchNumber } from '../../core/display/matchDisplay';
 import { loadTeams } from '../../core/storage/storage';
+import type { CricketStep } from '../../core/engine/cricketEngine';
 import { sortTeams } from '../../core/display/teamSort';
 import { useDataVersion } from '../../hooks/useDataVersion';
 import { useSimulation } from '../../hooks/useSimulationContext';
@@ -15,8 +16,6 @@ interface MatchBattleModalProps {
   match: Match | null;
   tournament: Tournament;
   onClose: () => void;
-  /** Persist a match result (winnerId) into the tournament engine. */
-  onSimulate: (matchId: string, winnerId: string) => void;
   /** Start the shared background simulation for this match. */
   onStartSimulation: (matchId: string) => void;
 }
@@ -26,7 +25,6 @@ export function MatchBattleModal({
   match,
   tournament,
   onClose,
-  onSimulate,
   onStartSimulation,
 }: MatchBattleModalProps) {
   const { isMatchSimulating, getMatchState } = useSimulation();
@@ -54,10 +52,17 @@ export function MatchBattleModal({
   const teamA = resolveLive(match?.teamA ?? null);
   const teamB = resolveLive(match?.teamB ?? null);
 
+  // Always show the freshest persisted version of this match — the `match`
+  // prop is a snapshot that can go stale once results are applied.
+  const liveMatch = useMemo(
+    () => (match ? tournament.matches.find((m) => m.id === match.id) ?? match : null),
+    [match, tournament],
+  );
+
   // Determine the match display state from the shared simulation context.
   const simState = match ? getMatchState(match.id) : null;
   const isSimulating = match ? isMatchSimulating(match.id) : false;
-  const isCompleted = match?.status === 'completed';
+  const isCompleted = liveMatch?.status === 'completed';
 
   // The match phase: 'ready' | 'live' | 'completed'
   const phase: 'ready' | 'live' | 'completed' = isCompleted
@@ -67,8 +72,14 @@ export function MatchBattleModal({
       : 'ready';
 
   // Live scores from shared context, or final scores from match data.
-  const scoreA = isSimulating && simState ? simState.scoreA : (match?.scoreA ?? 0);
-  const scoreB = isSimulating && simState ? simState.scoreB : (match?.scoreB ?? 0);
+  const scoreA = isSimulating && simState ? simState.scoreA : (liveMatch?.scoreA ?? 0);
+  const scoreB = isSimulating && simState ? simState.scoreB : (liveMatch?.scoreB ?? 0);
+  const currentStep = simState && simState.stepIndex >= 0 ? simState.steps[simState.stepIndex] : undefined;
+  const wicketsA = simState?.cricket ? (currentStep as CricketStep | undefined)?.wicketsA : undefined;
+  const wicketsB = simState?.cricket ? (currentStep as CricketStep | undefined)?.wicketsB : undefined;
+  // Cricket matches persist scores well above 4, so a completed match with a
+  // large score must have been a cricket match.
+  const isCricket = !!simState?.cricket || (isCompleted && ((liveMatch?.scoreA ?? 0) > 4 || (liveMatch?.scoreB ?? 0) > 4));
 
   // Progress within live simulation (0–100%).
   const liveProgress = isSimulating && simState && simState.steps.length > 0
@@ -79,7 +90,7 @@ export function MatchBattleModal({
 
   const stageLine = getMatchStageLine(match, tournament);
   const matchNo = getMatchNumber(match, tournament);
-  const winner = match.winner;
+  const winner = liveMatch?.winner ?? match.winner;
   const winnerIsA = winner && teamA && winner.id === teamA.id;
   const winnerIsB = winner && teamB && winner.id === teamB.id;
 
@@ -140,6 +151,8 @@ export function MatchBattleModal({
                 isWinner={!!winnerIsA}
                 isLoser={!!winnerIsB}
                 phase={phase}
+                cricket={isCricket}
+                wickets={wicketsA ?? null}
                 ranking={rankingMap.get(teamA.id) ?? null}
               />
 
@@ -155,6 +168,8 @@ export function MatchBattleModal({
                 isWinner={!!winnerIsB}
                 isLoser={!!winnerIsA}
                 phase={phase}
+                cricket={isCricket}
+                wickets={wicketsB ?? null}
                 ranking={rankingMap.get(teamB.id) ?? null}
               />
             </div>
@@ -219,6 +234,8 @@ function TeamPanel({
   isWinner,
   isLoser,
   phase,
+  cricket,
+  wickets,
   ranking,
 }: {
   team: Team;
@@ -226,6 +243,8 @@ function TeamPanel({
   isWinner: boolean;
   isLoser: boolean;
   phase: 'ready' | 'live' | 'completed';
+  cricket: boolean;
+  wickets: number | null;
   ranking: number | null;
 }) {
   const unproven = isUnproven(team);
@@ -260,7 +279,16 @@ function TeamPanel({
         'tabular-nums font-black leading-none transition-all duration-200',
         isWinner ? 'text-4xl text-accent-200' : isLoser ? 'text-3xl text-ink-muted' : 'text-4xl text-ink',
       ].join(' ')}>
-        {phase === 'ready' ? <span className="text-ink-faint/30">–</span> : score}
+        {phase === 'ready' ? (
+          <span className="text-ink-faint/30">–</span>
+        ) : cricket ? (
+          <span className="text-3xl">
+            {score}
+            {wickets !== null && <span className="text-base text-ink-muted font-bold">/{wickets}</span>}
+          </span>
+        ) : (
+          score
+        )}
       </div>
 
       {/* Stats grid */}
