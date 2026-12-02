@@ -202,8 +202,8 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
         }
         syncToState();
         const results = buildBatchResults(batch.matchIds);
-        batch.applySync(results);
-        batch.onComplete?.(null);
+        const updated = batch.applySync(results);
+        batch.onComplete?.(updated);
         // Keep the done states so the UI can display final scores; just
         // prune old ones beyond the display window.
         pruneDoneStates();
