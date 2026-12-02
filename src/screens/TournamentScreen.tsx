@@ -30,7 +30,6 @@ interface TournamentScreenProps {
   onSimulateRound: (id: string) => Tournament | null;
   onSimulateAll: (id: string) => Tournament | null;
   onSimulateMatch: (id: string, matchId: string) => Tournament | null;
-  onApplyMatchResult: (id: string, matchId: string, winnerId: string) => Tournament | null;
   onApplyMatchResults: (id: string, results: MatchResult[]) => Tournament | null;
   onSimulateGroup: (id: string, groupId: string) => Tournament | null;
   onSimulateGroupStage: (id: string) => Tournament | null;
@@ -50,7 +49,6 @@ export function TournamentScreen({
   onSimulateRound,
   onSimulateAll,
   onSimulateMatch,
-  onApplyMatchResult,
   onApplyMatchResults,
   onSimulateGroup,
   onSimulateGroupStage,
@@ -170,11 +168,6 @@ export function TournamentScreen({
     const match = tournament.matches.find((m) => m.id === matchId);
     if (!match) return;
     runProgressive([match], matchId, (results) => onApplyMatchResults(tournament.id, results));
-  }
-
-  function handleBattleResult(matchId: string, winnerId: string) {
-    const updated = onApplyMatchResult(tournament.id, matchId, winnerId);
-    if (updated) setTournament(updated);
   }
 
   function handleDelete() {
@@ -328,7 +321,6 @@ export function TournamentScreen({
         match={selectedMatch}
         tournament={tournament}
         onClose={() => setSelectedMatch(null)}
-        onSimulate={handleBattleResult}
         onStartSimulation={handleSimMatch}
       />
 
