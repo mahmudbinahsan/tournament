@@ -4,6 +4,7 @@ import type { Match, Tournament, Team } from '../../core/models/types';
 import { teamStrength, isUnproven, winRate } from '../../core/models/types';
 import { getMatchStageLine, getMatchNumber } from '../../core/display/matchDisplay';
 import { loadTeams } from '../../core/storage/storage';
+import { formatOvers } from '../../core/engine/cricketEngine';
 import type { CricketStep } from '../../core/engine/cricketEngine';
 import { sortTeams } from '../../core/display/teamSort';
 import { useDataVersion } from '../../hooks/useDataVersion';
@@ -74,12 +75,16 @@ export function MatchBattleModal({
   // Live scores from shared context, or final scores from match data.
   const scoreA = isSimulating && simState ? simState.scoreA : (liveMatch?.scoreA ?? 0);
   const scoreB = isSimulating && simState ? simState.scoreB : (liveMatch?.scoreB ?? 0);
+  // Cricket specifics: live from the current step, otherwise from the match's
+  // persisted detail. Overs are shown whenever cricket data exists.
   const currentStep = simState && simState.stepIndex >= 0 ? simState.steps[simState.stepIndex] : undefined;
-  const wicketsA = simState?.cricket ? (currentStep as CricketStep | undefined)?.wicketsA : undefined;
-  const wicketsB = simState?.cricket ? (currentStep as CricketStep | undefined)?.wicketsB : undefined;
-  // Cricket matches persist scores well above 4, so a completed match with a
-  // large score must have been a cricket match.
-  const isCricket = !!simState?.cricket || (isCompleted && ((liveMatch?.scoreA ?? 0) > 4 || (liveMatch?.scoreB ?? 0) > 4));
+  const liveCricket = simState?.cricket ? (currentStep as CricketStep | undefined) : undefined;
+  const cricketDetail = liveMatch?.detail;
+  const wicketsA = liveCricket?.wicketsA ?? cricketDetail?.wicketsA;
+  const wicketsB = liveCricket?.wicketsB ?? cricketDetail?.wicketsB;
+  const oversA = liveCricket?.oversA ?? formatOvers(cricketDetail?.ballsA ?? 0);
+  const oversB = liveCricket?.oversB ?? formatOvers(cricketDetail?.ballsB ?? 0);
+  const isCricket = !!simState?.cricket || !!cricketDetail;
 
   // Progress within live simulation (0–100%).
   const liveProgress = isSimulating && simState && simState.steps.length > 0
@@ -153,6 +158,7 @@ export function MatchBattleModal({
                 phase={phase}
                 cricket={isCricket}
                 wickets={wicketsA ?? null}
+                overs={oversA}
                 ranking={rankingMap.get(teamA.id) ?? null}
               />
 
@@ -170,6 +176,7 @@ export function MatchBattleModal({
                 phase={phase}
                 cricket={isCricket}
                 wickets={wicketsB ?? null}
+                overs={oversB}
                 ranking={rankingMap.get(teamB.id) ?? null}
               />
             </div>
@@ -236,6 +243,7 @@ function TeamPanel({
   phase,
   cricket,
   wickets,
+  overs,
   ranking,
 }: {
   team: Team;
@@ -245,6 +253,7 @@ function TeamPanel({
   phase: 'ready' | 'live' | 'completed';
   cricket: boolean;
   wickets: number | null;
+  overs: string;
   ranking: number | null;
 }) {
   const unproven = isUnproven(team);
@@ -290,6 +299,13 @@ function TeamPanel({
           score
         )}
       </div>
+
+      {/* Overs faced — shown for cricket matches, live and after completion */}
+      {cricket && phase !== 'ready' && (
+        <p className="text-[10px] text-ink-faint font-bold uppercase tracking-[0.14em] tabular-nums">
+          {overs} ov
+        </p>
+      )}
 
       {/* Stats grid */}
       <div className="w-full flex flex-col gap-1.5 mt-1">

@@ -333,6 +333,7 @@ export function useTournaments() {
         loser: r.loser,
         scoreA: r.scoreA,
         scoreB: r.scoreB,
+        detail: r.detail,
         events: [],
         status: 'completed' as const,
       };

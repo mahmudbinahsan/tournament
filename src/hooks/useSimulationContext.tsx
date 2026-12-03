@@ -8,8 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import type { Match, Tournament, Team, CricketDetail } from '../core/models/types';
-import { simulateMatchSteps, type AnySimStep } from '../core/engine/simulationEngine';
-import { simulateMatchBattles } from '../core/engine/simulationEngine';
+import {
+  simulateMatchBattles,
+  type AnySimStep,
+} from '../core/engine/simulationEngine';
+import { simulateCricketSteps } from '../core/engine/cricketEngine';
 import { loadSettings, SIM_DURATIONS, getScoringSystem, type ScoringSystemId } from '../core/storage/settings';
 
 /** Pre-computed final result for a single match, used by applySync
@@ -160,7 +163,13 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       if (!state || state.steps.length === 0) continue;
       const final = state.steps[state.steps.length - 1];
       if (!final.winner || !final.loser) continue;
-      results.push({ matchId: id, ...stepScores(final), winner: final.winner, loser: final.loser });
+      results.push({
+        matchId: id,
+        ...stepScores(final),
+        winner: final.winner,
+        loser: final.loser,
+        detail: stepDetail(final),
+      });
     }
     return results;
   }

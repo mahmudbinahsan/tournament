@@ -1,8 +1,9 @@
-import { Swords, Dot, Radio } from 'lucide-react';
+import { Dot, Radio } from 'lucide-react';
 import type { Match, Tournament } from '../../core/models/types';
 import { Flag } from '../ui/Flag';
 import { getMatchStageLine, getMatchStatusLabel } from '../../core/display/matchDisplay';
 import { useSimulation } from '../../hooks/useSimulationContext';
+import { formatOvers, type CricketStep } from '../../core/engine/cricketEngine';
 
 interface MatchCardProps {
   match: Match;
@@ -18,10 +19,11 @@ export function MatchCard({
   onClick,
   onTeamClick,
 }: MatchCardProps) {
-  const { isMatchSimulating, getLiveScore } = useSimulation();
+  const { isMatchSimulating, getLiveScore, getMatchState } = useSimulation();
 
   const isSimulating = isMatchSimulating(match.id);
   const liveScore = getLiveScore(match.id);
+  const liveState = getMatchState(match.id);
 
   if (match.isBye) {
     const byeTeam = match.teamA ?? match.teamB;
@@ -42,21 +44,30 @@ export function MatchCard({
     );
   }
 
-  const showWinner = match.status === 'completed' && match.winner;
-  const isAWinner = showWinner && match.winner!.id === match.teamA?.id;
-  const isBWinner = showWinner && match.winner!.id === match.teamB?.id;
+  const showWinner = !!(match.status === 'completed' && match.winner);
+  const isAWinner = !!(showWinner && match.winner!.id === match.teamA?.id);
+  const isBWinner = !!(showWinner && match.winner!.id === match.teamB?.id);
   const bothKnown = !!(match.teamA && match.teamB);
   const stageLabel = tournament ? getMatchStageLine(match, tournament) : null;
   const statusLabel = isSimulating ? 'Live' : getMatchStatusLabel(match);
   const isCompleted = match.status === 'completed';
   const isUpcoming = match.status === 'pending' && bothKnown;
 
-  // Final score from match data (the actual Best-of-7 result, e.g. 4–2).
+  // Final score from match data (best-of-7 result e.g. 4–2, or cricket runs).
   const finalScoreA = match.scoreA ?? 0;
   const finalScoreB = match.scoreB ?? 0;
   // Live score during simulation.
   const displayScoreA = isSimulating ? (liveScore?.a ?? 0) : finalScoreA;
   const displayScoreB = isSimulating ? (liveScore?.b ?? 0) : finalScoreB;
+  // Cricket specifics: live from the sim context, otherwise persisted detail.
+  const liveStep = liveState?.cricket && liveState.stepIndex >= 0
+    ? liveState.steps[liveState.stepIndex] as CricketStep | undefined
+    : undefined;
+  const isCricket = isSimulating ? !!liveState?.cricket : !!match.detail;
+  const wicketsA = liveStep?.wicketsA ?? match.detail?.wicketsA;
+  const wicketsB = liveStep?.wicketsB ?? match.detail?.wicketsB;
+  const oversA = liveStep?.oversA ?? formatOvers(match.detail?.ballsA ?? 0);
+  const oversB = liveStep?.oversB ?? formatOvers(match.detail?.ballsB ?? 0);
 
   const handleTeamClick = (e: React.MouseEvent, teamId: string | undefined) => {
     if (!onTeamClick || !teamId) return;
@@ -119,8 +130,11 @@ export function MatchCard({
             score={displayScoreA}
             simulating={isSimulating}
             showScore={isSimulating || showWinner || isCompleted}
+            cricket={isCricket}
+            wickets={wicketsA ?? null}
+            overs={oversA}
             onClick={onTeamClick ? (e) => handleTeamClick(e, match.teamA?.id) : undefined}
-          />
+ />
           <div className="h-px bg-app-border/50 my-0.5" />
           <TeamRow
             team={match.teamB}
@@ -129,6 +143,9 @@ export function MatchCard({
             score={displayScoreB}
             simulating={isSimulating}
             showScore={isSimulating || showWinner || isCompleted}
+            cricket={isCricket}
+            wickets={wicketsB ?? null}
+            overs={oversB}
             onClick={onTeamClick ? (e) => handleTeamClick(e, match.teamB?.id) : undefined}
           />
         </div>
@@ -146,10 +163,13 @@ interface TeamRowProps {
   score: number;
   simulating: boolean;
   showScore: boolean;
+  cricket: boolean;
+  wickets: number | null;
+  overs: string;
   onClick?: (e: React.MouseEvent) => void;
 }
 
-function TeamRow({ team, isWinner, isLoser, score, simulating, showScore, onClick }: TeamRowProps) {
+function TeamRow({ team, isWinner, isLoser, score, simulating, showScore, cricket, wickets, overs, onClick }: TeamRowProps) {
   const color = team?.color;
 
   return (
@@ -187,22 +207,33 @@ function TeamRow({ team, isWinner, isLoser, score, simulating, showScore, onClic
         {team?.name ?? 'TBD'}
       </span>
 
-      {/* Score */}
-      <span
-        className={[
-          'shrink-0 tabular-nums leading-none transition-all duration-200 ease-out',
-          isWinner
-            ? 'text-2xl font-black text-ink'
-            : isLoser
-              ? 'text-xl font-bold text-ink-muted opacity-90'
-              : simulating
-                ? 'text-2xl font-black text-ink'
-                : showScore
-                  ? 'text-2xl font-black text-ink-muted/60'
-                  : 'text-2xl font-black text-ink-muted/50',
-        ].join(' ')}
-      >
-        {showScore ? score : '–'}
+      {/* Score (cricket shows runs/wickets, plus overs beneath) */}
+      <span className="flex flex-col items-end shrink-0 gap-0.5">
+        <span
+          className={[
+            'tabular-nums leading-none transition-all duration-200 ease-out',
+            isWinner
+              ? 'text-2xl font-black text-ink'
+              : isLoser
+                ? 'text-xl font-bold text-ink-muted opacity-90'
+                : simulating
+                  ? 'text-2xl font-black text-ink'
+                  : showScore
+                    ? 'text-2xl font-black text-ink-muted/60'
+                    : 'text-2xl font-black text-ink-muted/50',
+          ].join(' ')}
+        >
+          {showScore
+            ? cricket
+              ? `${score}${wickets !== null ? `/${wickets}` : ''}`
+              : score
+            : '–'}
+        </span>
+        {cricket && showScore && (
+          <span className="text-[9px] text-ink-faint font-bold uppercase tracking-[0.12em] tabular-nums">
+            {overs} ov
+          </span>
+        )}
       </span>
     </button>
   );
