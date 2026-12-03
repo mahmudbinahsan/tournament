@@ -42,16 +42,7 @@ function nextPowerOf2(n: number): number {
  */
 function simulateMatchAndUpdate(match: Match): Match {
   if (match.status !== 'pending' || !match.teamA || !match.teamB || match.isBye) return match;
-  const result = simulateMatch(match.teamA, match.teamB);
-  return {
-    ...match,
-    winner: result.winner,
-    loser: result.loser,
-    scoreA: result.scoreA,
-    scoreB: result.scoreB,
-    events: [],
-    status: 'completed',
-  };
+  return simulateMatchAsMatch(match);
 }
 
 // ─── Single Elimination ──────────────────────────────────────────────────────
@@ -468,8 +459,7 @@ export function advanceRoundRobin(tournament: Tournament): Tournament {
 
   const updated = tournament.matches.map(m => {
     if (m.round !== currentRound || m.status !== 'pending' || !m.teamA || !m.teamB) return m;
-    const result = simulateMatch(m.teamA, m.teamB);
-    return { ...m, winner: result.winner, loser: result.loser, scoreA: result.scoreA, scoreB: result.scoreB, events: [], status: 'completed' as const };
+    return simulateMatchAsMatch(m);
   });
 
   return progressTournament(tournament, updated);

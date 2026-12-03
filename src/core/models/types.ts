@@ -169,10 +169,23 @@ export interface Match {
   isBye: boolean;
   scoreA?: number;
   scoreB?: number;
+  /** Cricket-specific result detail. Present only when the match was played
+   *  under cricket scoring; absent means battle scoring (best-of-7). */
+  detail?: CricketDetail;
   loserBracket?: boolean;
   phase?: TournamentPhase;
   groupId?: string;
   isThirdPlace?: boolean;
+}
+
+/** Persisted cricket specifics for a completed match. */
+export interface CricketDetail {
+  /** Wickets lost by each side. */
+  wicketsA: number;
+  wicketsB: number;
+  /** Balls bowled at each side. */
+  ballsA: number;
+  ballsB: number;
 }
 
 export interface RoundRobinStanding {

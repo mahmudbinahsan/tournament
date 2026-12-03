@@ -7,9 +7,9 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
-import type { Match, Tournament, Team } from '../core/models/types';
-import { simulateMatchBattles, type BattleStep } from '../core/engine/simulationEngine';
-import { simulateCricketSteps, type CricketStep } from '../core/engine/cricketEngine';
+import type { Match, Tournament, Team, CricketDetail } from '../core/models/types';
+import { simulateMatchSteps, type AnySimStep } from '../core/engine/simulationEngine';
+import { simulateMatchBattles } from '../core/engine/simulationEngine';
 import { loadSettings, SIM_DURATIONS, getScoringSystem, type ScoringSystemId } from '../core/storage/settings';
 
 /** Pre-computed final result for a single match, used by applySync
@@ -20,10 +20,11 @@ export interface MatchResult {
   scoreB: number;
   winner: Team;
   loser: Team;
+  /** Cricket specifics; absent for battle-scored matches. */
+  detail?: CricketDetail;
 }
 
-/** A union of battle steps and cricket steps; both carry scoreA/scoreB. */
-export type SimStep = BattleStep | CricketStep;
+export type SimStep = AnySimStep;
 
 export interface MatchSimulationState {
   status: 'live' | 'done';
@@ -84,6 +85,10 @@ function buildSteps(teamA: Team, teamB: Team, system: ScoringSystemId): SimStep[
   return system === 'cricket'
     ? simulateCricketSteps(teamA, teamB)
     : simulateMatchBattles(teamA, teamB);
+}
+
+function stepDetail(step: SimStep): CricketDetail | undefined {
+  return 'detail' in step ? step.detail : undefined;
 }
 
 function stepScores(step: SimStep): { scoreA: number; scoreB: number } {

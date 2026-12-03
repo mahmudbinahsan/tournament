@@ -179,16 +179,7 @@ export function advanceQualifyingRound(tournament: Tournament): Tournament {
     ) {
       return m;
     }
-    const result = simulateMatch(m.teamA, m.teamB);
-    return {
-      ...m,
-      winner: result.winner,
-      loser: result.loser,
-      scoreA: result.scoreA,
-      scoreB: result.scoreB,
-      events: [],
-      status: 'completed' as const,
-    };
+    return simulateMatchAsMatch(m);
   });
 
   const updated: Tournament = { ...tournament, matches: updatedMatches };

@@ -1,6 +1,8 @@
 import type { Team } from '../models/types';
+import type { CricketDetail } from '../models/types';
 import { teamStrength, isUnproven } from '../models/types';
-import { getKValue } from '../storage/settings';
+import { getKValue, getScoringSystem } from '../storage/settings';
+import { simulateCricketSteps, type CricketStep } from './cricketEngine';
 
 function rand(min: number, max: number): number {
   return Math.random() * (max - min) + min;
@@ -61,15 +63,44 @@ export function simulateMatch(teamA: Team, teamB: Team): SimulationResult {
   return { winner, loser, scoreA: winsA, scoreB: winsB };
 }
 
+/** Union of battle and cricket steps; both carry scores, winner, loser. */
+export type AnySimStep = BattleStep | CricketStep;
+
+/**
+ * Simulate one match with the active scoring system, returning step-by-step
+ * states for live playback. Cricket matches carry a persisted `detail` on
+ * every step so overs/wickets survive to the final result.
+ */
+export function simulateMatchSteps(teamA: Team, teamB: Team): AnySimStep[] {
+  if (getScoringSystem() === 'cricket') {
+    return simulateCricketSteps(teamA, teamB);
+  }
+  return simulateMatchBattles(teamA, teamB);
+}
+
+/** Extract the winner from the final step of a simulation. */
+export function finalStepResult(steps: AnySimStep[]): { winner: Team; loser: Team; scoreA: number; scoreB: number; detail?: CricketDetail } {
+  const final = steps[steps.length - 1];
+  return {
+    winner: final.winner!,
+    loser: final.loser!,
+    scoreA: final.scoreA,
+    scoreB: final.scoreB,
+    detail: 'detail' in final ? final.detail : undefined,
+  };
+}
+
 export function simulateMatchAsMatch(match: import('../models/types').Match): import('../models/types').Match {
   if (!match.teamA || !match.teamB) return match;
-  const result = simulateMatch(match.teamA, match.teamB);
+  const steps = simulateMatchSteps(match.teamA, match.teamB);
+  const result = finalStepResult(steps);
   return {
     ...match,
     winner: result.winner,
     loser: result.loser,
     scoreA: result.scoreA,
     scoreB: result.scoreB,
+    detail: result.detail,
     events: [],
     status: 'completed',
   };
